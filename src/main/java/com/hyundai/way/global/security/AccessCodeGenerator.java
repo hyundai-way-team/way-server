@@ -1,4 +1,4 @@
-package com.hyundai.way.global.secure;
+package com.hyundai.way.global.security;
 
 import java.security.SecureRandom;
 import java.util.Base64;

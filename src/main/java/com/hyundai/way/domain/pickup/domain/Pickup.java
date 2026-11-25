@@ -44,6 +44,9 @@ public class Pickup extends BaseEntity {
     @Column(name = "request_id", nullable = false)
     private String requestId;
 
+    @Column(name = "pickup_status", nullable = false)
+    private PickupStatus status;
+
     @Column(name = "passenger_name", nullable = false)
     private String passengerName;
 
@@ -68,9 +71,10 @@ public class Pickup extends BaseEntity {
 
     //=== Constructor ===
     @Builder(access = AccessLevel.PRIVATE)
-    private Pickup(String requestId, String passengerName, Locaion pickupLocation,
-                   String destination, Instant waitingEndsAt) {
+    private Pickup(String requestId, PickupStatus status, String passengerName,
+                   Locaion pickupLocation, String destination, Instant waitingEndsAt) {
         this.requestId = requestId;
+        this.status = status;
         this.passengerName = passengerName;
         this.pickupLocation = pickupLocation;
         this.destination = destination;
@@ -82,9 +86,11 @@ public class Pickup extends BaseEntity {
             String destination, Vehicle vehicle) {
         Pickup build = Pickup.builder()
                 .requestId(requestId)
+                .status(PickupStatus.MOVING)
                 .passengerName(passengerName)
                 .pickupLocation(pickupLocation)
                 .destination(destination)
+                .waitingEndsAt(null)
                 .build();
 
         build.connectWithVehicle(vehicle);
@@ -113,4 +119,15 @@ public class Pickup extends BaseEntity {
 
     //TODO: waitingEndsAt 추가 메서드 제작
 
+    public Long resolveRemainingWaitMs(Instant now) {
+        return switch (this.status) {
+            case WATING -> calculateWaitTimeLeft(now);
+            case MOVING -> null;
+        };
+    }
+
+    private Long calculateWaitTimeLeft(Instant now) {
+        //TODO: 남은 시간 계산하는 도메인 로직 작성
+        return null;
+    }
 }

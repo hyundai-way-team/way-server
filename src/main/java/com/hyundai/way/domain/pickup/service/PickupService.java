@@ -3,13 +3,17 @@ package com.hyundai.way.domain.pickup.service;
 import com.hyundai.way.domain.invitation.domain.Invitation;
 import com.hyundai.way.domain.pickup.domain.Locaion;
 import com.hyundai.way.domain.pickup.domain.Pickup;
+import com.hyundai.way.domain.pickup.domain.PickupStatus;
+import com.hyundai.way.domain.pickup.dto.request.GetPickupCommand;
 import com.hyundai.way.domain.pickup.dto.request.PickupCreateCommand;
 import com.hyundai.way.domain.pickup.dto.request.PickupCreateCommand.PickupLocation;
+import com.hyundai.way.domain.pickup.dto.response.GetPickupResponse;
+import com.hyundai.way.domain.pickup.dto.response.GetPickupResult;
 import com.hyundai.way.domain.pickup.dto.response.PickupCreateResult;
 import com.hyundai.way.domain.pickup.exception.PickupErrorCode;
 import com.hyundai.way.domain.pickup.exception.PickupException;
 import com.hyundai.way.domain.pickup.repository.PickupRepository;
-import com.hyundai.way.global.secure.ParticipationCode;
+import com.hyundai.way.global.security.ParticipationCode;
 import com.hyundai.way.domain.vehicle.domain.Vehicle;
 import com.hyundai.way.domain.vehicle.exception.VehicleErrorCode;
 import com.hyundai.way.domain.vehicle.exception.VehicleException;
@@ -24,8 +28,11 @@ import java.net.URI;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+
+import static com.hyundai.way.domain.pickup.dto.response.GetPickupResponse.*;
 
 @Service
 public class PickupService {
@@ -36,7 +43,9 @@ public class PickupService {
     private final PickupRepository pickupRepository;
     private final VehicleRepository vehicleRepository;
     private final String invitationWebBaseUrl;
+
     private final ConcurrentMap<Long, InvitationLink> invitationLinks = new ConcurrentHashMap<>();
+    private final ConcurrentMap<Long, VehicleAndPassengerDetail> vehicleAndPassengerDetailsByPickupId = new ConcurrentHashMap<>();
 
     public PickupService(PickupRepository pickupRepository, VehicleRepository vehicleRepository,
                          @Value("${way.pickup.invitation-web-base-url}") String invitationWebBaseUrl) {
@@ -51,6 +60,37 @@ public class PickupService {
         return pickupRepository.findByVehicleAndRequestId(vehicle, command.requestId())
                 .map(pickup -> reuseInvitationLink(pickup.getId()))
                 .orElseGet(() -> createPickupWithInvitation(command, vehicle));
+    }
+
+    @Transactional
+    public GetPickupResult getPickup(GetPickupCommand command, String accessToken, String vin) {
+
+        Pickup pickup = pickupRepository.findById(command.pickupId())
+                .orElseThrow(() -> new PickupException(PickupErrorCode.PICKUP_NOT_FOUND));
+
+        /** TODO:
+         * 0. 유효힌 권한이 없는 경우 픽업 정보를 반환하지 않고 예외 처리한다.
+         * 1. 픽업 조회해서 픽업 위치와 픽업 상태(이동 중, 대기 중)을 반환한다.
+         * 2. 이동 중인 픽업은 remainingWaitMs: null 을 반환한다.
+         */
+
+        PickupStatus status = pickup.getStatus();
+        Long remainingWaitMs = pickup.resolveRemainingWaitMs(Instant.now());
+        String passengerName = pickup.getPassengerName();
+        VehicleAndPassengerDetail vehicleAndPassengerDetail = vehicleAndPassengerDetailsByPickupId.get(pickup.getId());
+        Passenger passenger = new Passenger(passengerName, vehicleAndPassengerDetail.passengerPhoneNumber);
+        Locaion pickupLocation = pickup.getPickupLocation();
+        String destination = pickup.getDestination();
+
+        switch (status) {
+            case MOVING -> {
+                return GetPickupResult.ofMoving(status, vehicleAndPassengerDetail.vehicleNumber(), pickupLocation, passenger, destination);
+            }
+            case WATING -> {
+                return GetPickupResult.ofWaiting(status, remainingWaitMs, vehicleAndPassengerDetail.vehicleNumber(), pickupLocation, passenger, destination);
+            }
+        }
+        return null;
     }
 
     private Vehicle findRegisteredVehicleForUpdate(String vin) {
@@ -119,4 +159,5 @@ public class PickupService {
     }
 
     private record InvitationLink(String url, Instant expiresAt) {}
+    private record VehicleAndPassengerDetail(String vehicleNumber, String passengerPhoneNumber) {}
 }
