@@ -60,6 +60,6 @@ public class PickupController {
         GetPickupCommand command = new GetPickupCommand(pickupId);
         GetPickupResult result = pickupService.getPickup(command, accessToken, vin);
 
-        return GetPickupResponse.create(result);
+        return GetPickupResponse.from(result);
     }
 }

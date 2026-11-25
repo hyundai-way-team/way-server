@@ -1,20 +1,13 @@
 package com.hyundai.way.domain.pickup.dto.request;
 
+import com.hyundai.way.domain.pickup.domain.Locaion;
+
 public record PickupCreateCommand(
         String requestId,
         String vehicleNumber,
-        Passenger passenger,
-        PickupLocation pickupLocation,
+        String passengerName,
+        String passengerPhoneNumber,
+        Locaion pickupLocation,
         String destination
 ) {
-    public record Passenger(
-            String name,
-            String phoneNumber
-    ) {}
-
-    public record PickupLocation(
-            String address,
-            Double latitude,
-            Double longitude
-    ) {}
 }

@@ -3,13 +3,9 @@ package com.hyundai.way.domain.pickup.service;
 import com.hyundai.way.domain.invitation.domain.Invitation;
 import com.hyundai.way.domain.invitation.exception.InviationErrorCode;
 import com.hyundai.way.domain.invitation.exception.InviationException;
-import com.hyundai.way.domain.pickup.domain.Locaion;
 import com.hyundai.way.domain.pickup.domain.Pickup;
-import com.hyundai.way.domain.pickup.domain.PickupStatus;
 import com.hyundai.way.domain.pickup.dto.request.GetPickupCommand;
 import com.hyundai.way.domain.pickup.dto.request.PickupCreateCommand;
-import com.hyundai.way.domain.pickup.dto.request.PickupCreateCommand.PickupLocation;
-import com.hyundai.way.domain.pickup.dto.response.GetPickupResponse;
 import com.hyundai.way.domain.pickup.dto.response.GetPickupResult;
 import com.hyundai.way.domain.pickup.dto.response.PickupCreateResult;
 import com.hyundai.way.domain.pickup.exception.PickupErrorCode;
@@ -33,8 +29,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-
-import static com.hyundai.way.domain.pickup.dto.response.GetPickupResponse.*;
 
 @Service
 public class PickupService {
@@ -83,25 +77,19 @@ public class PickupService {
             throw new InviationException(InviationErrorCode.INVALID_ACCESS_TOKEN);
         }
 
-        PickupStatus status = pickup.getStatus();
         Long remainingWaitMs = pickup.resolveRemainingWaitMs(Instant.now());
-        String passengerName = pickup.getPassengerName();
         VehicleAndPassengerDetail detail = vehicleAndPassengerDetailsByPickupId.get(pickup.getId());
         String phoneNumber = detail == null ? null : detail.passengerPhoneNumber();
         String vehicleNumber = detail == null ? null : detail.vehicleNumber();
-        Passenger passenger = new Passenger(passengerName, phoneNumber);
-        Locaion pickupLocation = pickup.getPickupLocation();
-        String destination = pickup.getDestination();
 
-        switch (status) {
-            case MOVING -> {
-                return GetPickupResult.ofMoving(status, vehicleNumber, pickupLocation, passenger, destination);
-            }
-            case WATING -> {
-                return GetPickupResult.ofWaiting(status, remainingWaitMs, vehicleNumber, pickupLocation, passenger, destination);
-            }
-        }
-        return null;
+        return new GetPickupResult(
+                pickup.getStatus(),
+                remainingWaitMs,
+                vehicleNumber,
+                pickup.getPickupLocation(),
+                pickup.getPassengerName(),
+                phoneNumber,
+                pickup.getDestination());
     }
 
     private Vehicle findRegisteredVehicleForUpdate(String vin) {
@@ -116,10 +104,8 @@ public class PickupService {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(INVITATION_VALIDITY);
 
-        PickupLocation location = command.pickupLocation();
-        Locaion pickupLocation = Locaion.create(location.address(), location.latitude(), location.longitude());
-        Pickup pickup = Pickup.create(command.requestId(), command.passenger().name(), pickupLocation,
-                command.destination(), vehicle);
+        Pickup pickup = Pickup.create(
+                command.requestId(), command.passengerName(), command.pickupLocation(), command.destination(), vehicle);
         Invitation.create(pickup, ParticipationCode.lookupKey(participationCode), expiresAt);
 
         Long pickupId = pickupRepository.save(pickup).getId();
