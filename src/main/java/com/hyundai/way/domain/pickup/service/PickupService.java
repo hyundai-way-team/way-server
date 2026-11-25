@@ -77,17 +77,19 @@ public class PickupService {
         PickupStatus status = pickup.getStatus();
         Long remainingWaitMs = pickup.resolveRemainingWaitMs(Instant.now());
         String passengerName = pickup.getPassengerName();
-        VehicleAndPassengerDetail vehicleAndPassengerDetail = vehicleAndPassengerDetailsByPickupId.get(pickup.getId());
-        Passenger passenger = new Passenger(passengerName, vehicleAndPassengerDetail.passengerPhoneNumber);
+        VehicleAndPassengerDetail detail = vehicleAndPassengerDetailsByPickupId.get(pickup.getId());
+        String phoneNumber = detail == null ? null : detail.passengerPhoneNumber();
+        String vehicleNumber = detail == null ? null : detail.vehicleNumber();
+        Passenger passenger = new Passenger(passengerName, phoneNumber);
         Locaion pickupLocation = pickup.getPickupLocation();
         String destination = pickup.getDestination();
 
         switch (status) {
             case MOVING -> {
-                return GetPickupResult.ofMoving(status, vehicleAndPassengerDetail.vehicleNumber(), pickupLocation, passenger, destination);
+                return GetPickupResult.ofMoving(status, vehicleNumber, pickupLocation, passenger, destination);
             }
             case WATING -> {
-                return GetPickupResult.ofWaiting(status, remainingWaitMs, vehicleAndPassengerDetail.vehicleNumber(), pickupLocation, passenger, destination);
+                return GetPickupResult.ofWaiting(status, remainingWaitMs, vehicleNumber, pickupLocation, passenger, destination);
             }
         }
         return null;
