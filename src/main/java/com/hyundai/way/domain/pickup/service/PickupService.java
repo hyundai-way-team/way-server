@@ -1,6 +1,8 @@
 package com.hyundai.way.domain.pickup.service;
 
 import com.hyundai.way.domain.invitation.domain.Invitation;
+import com.hyundai.way.domain.invitation.exception.InviationErrorCode;
+import com.hyundai.way.domain.invitation.exception.InviationException;
 import com.hyundai.way.domain.pickup.domain.Locaion;
 import com.hyundai.way.domain.pickup.domain.Pickup;
 import com.hyundai.way.domain.pickup.domain.PickupStatus;
@@ -18,6 +20,7 @@ import com.hyundai.way.domain.vehicle.domain.Vehicle;
 import com.hyundai.way.domain.vehicle.exception.VehicleErrorCode;
 import com.hyundai.way.domain.vehicle.exception.VehicleException;
 import com.hyundai.way.domain.vehicle.repository.VehicleRepository;
+import com.hyundai.way.global.security.PassengerAccessTokenProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +31,6 @@ import java.net.URI;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
@@ -43,15 +45,18 @@ public class PickupService {
     private final PickupRepository pickupRepository;
     private final VehicleRepository vehicleRepository;
     private final String invitationWebBaseUrl;
+    private final PassengerAccessTokenProvider passengerAccessTokenProvider;
 
     private final ConcurrentMap<Long, InvitationLink> invitationLinks = new ConcurrentHashMap<>();
     private final ConcurrentMap<Long, VehicleAndPassengerDetail> vehicleAndPassengerDetailsByPickupId = new ConcurrentHashMap<>();
 
     public PickupService(PickupRepository pickupRepository, VehicleRepository vehicleRepository,
-                         @Value("${way.pickup.invitation-web-base-url}") String invitationWebBaseUrl) {
+                         @Value("${way.pickup.invitation-web-base-url}") String invitationWebBaseUrl,
+                         PassengerAccessTokenProvider passengerAccessTokenProvider) {
         this.pickupRepository = pickupRepository;
         this.vehicleRepository = vehicleRepository;
         this.invitationWebBaseUrl = invitationWebBaseUrl;
+        this.passengerAccessTokenProvider = passengerAccessTokenProvider;
     }
 
     @Transactional
@@ -64,15 +69,19 @@ public class PickupService {
 
     @Transactional
     public GetPickupResult getPickup(GetPickupCommand command, String accessToken, String vin) {
-
         Pickup pickup = pickupRepository.findById(command.pickupId())
                 .orElseThrow(() -> new PickupException(PickupErrorCode.PICKUP_NOT_FOUND));
 
-        /** TODO:
-         * 0. 유효힌 권한이 없는 경우 픽업 정보를 반환하지 않고 예외 처리한다.
-         * 1. 픽업 조회해서 픽업 위치와 픽업 상태(이동 중, 대기 중)을 반환한다.
-         * 2. 이동 중인 픽업은 remainingWaitMs: null 을 반환한다.
-         */
+        Vehicle vehicle = vehicleRepository.findById(vin)
+                .orElseThrow(() -> new VehicleException(VehicleErrorCode.VEHICLE_NOT_REGISTERED));
+
+        if (!vehicle.getVehicleKey().equals(pickup.getVehicle().getVehicleKey())) {
+            throw new VehicleException(VehicleErrorCode.VEHICLE_NOT_PICKUP_OWNER);
+        }
+
+        if (!passengerAccessTokenProvider.isValidFor(accessToken, pickup.getId())) {
+            throw new InviationException(InviationErrorCode.INVALID_ACCESS_TOKEN);
+        }
 
         PickupStatus status = pickup.getStatus();
         Long remainingWaitMs = pickup.resolveRemainingWaitMs(Instant.now());

@@ -1,4 +1,4 @@
-package com.hyundai.way.domain.invitation.service;
+package com.hyundai.way.global.security;
 
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -20,7 +20,7 @@ import java.util.Date;
 
 @Slf4j
 @Component
-public class PassengerAccessTokenService {
+public class PassengerAccessTokenProvider {
 
     private static final JWSAlgorithm ALGORITHM = JWSAlgorithm.HS256;
     private static final String ISSUER = "way-passenger";
@@ -29,7 +29,7 @@ public class PassengerAccessTokenService {
     private final MACVerifier verifier;
     private final Duration ttl;
 
-    public PassengerAccessTokenService(
+    public PassengerAccessTokenProvider(
             @Value("${way.invitation.access-token-secret}") String secretBase64,
             @Value("${way.invitation.access-token-ttl}") String ttl
     ) throws JOSEException {

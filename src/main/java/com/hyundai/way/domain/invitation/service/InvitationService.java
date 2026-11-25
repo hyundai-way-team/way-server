@@ -9,6 +9,7 @@ import com.hyundai.way.domain.invitation.repository.InvitationRepository;
 import com.hyundai.way.domain.pickup.domain.Pickup;
 import com.hyundai.way.domain.pickup.repository.PickupRepository;
 import com.hyundai.way.global.security.ParticipationCode;
+import com.hyundai.way.global.security.PassengerAccessTokenProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,7 +25,7 @@ public class InvitationService {
 
     private final InvitationRepository invitationRepository;
     private final PickupRepository pickupRepository;
-    private final PassengerAccessTokenService passengerAccessTokenService;
+    private final PassengerAccessTokenProvider passengerAccessTokenProvider;
 
     @Transactional
     public ExchangeInvitationResult exchangeInvitationCode(ExchangeInvitationCommand command) {
@@ -42,7 +43,7 @@ public class InvitationService {
         if (invitation.isCodeConsumed()) {
             String accessToken = command.accessToken();
             requireReentryToken(accessToken);
-            if (!passengerAccessTokenService.isValidFor(accessToken, pickupId)) {
+            if (!passengerAccessTokenProvider.isValidFor(accessToken, pickupId)) {
                 throw new InviationException(InviationErrorCode.INVITATION_UNAVAILABLE);
             }
 
@@ -52,7 +53,7 @@ public class InvitationService {
         validCodeExpired(isCodeExpired(invitation));
 
         invitation.consumingCode();
-        String newAccessToken = passengerAccessTokenService.issue(pickupId);
+        String newAccessToken = passengerAccessTokenProvider.issue(pickupId);
         return ExchangeInvitationResult.firstExchange(pickupId, newAccessToken);
     }
 
