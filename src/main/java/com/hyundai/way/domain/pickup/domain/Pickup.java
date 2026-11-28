@@ -1,6 +1,8 @@
 package com.hyundai.way.domain.pickup.domain;
 
 import com.hyundai.way.domain.invitation.domain.Invitation;
+import com.hyundai.way.domain.pickup.exception.PickupErrorCode;
+import com.hyundai.way.domain.pickup.exception.PickupException;
 import com.hyundai.way.domain.vehicle.domain.Vehicle;
 import com.hyundai.way.global.entity.BaseEntity;
 import jakarta.persistence.CascadeType;
@@ -47,11 +49,14 @@ public class Pickup extends BaseEntity {
     @Column(name = "pickup_status", nullable = false)
     private PickupStatus status;
 
+    @Column(name = "vehicle_number")
+    private String vehicleNumber;
+
     @Column(name = "passenger_name", nullable = false)
     private String passengerName;
 
     @Embedded
-    private Locaion pickupLocation;
+    private Location pickupLocation;
 
     @Column(name = "destination_address")
     private String destination;
@@ -71,10 +76,11 @@ public class Pickup extends BaseEntity {
 
     //=== Constructor ===
     @Builder(access = AccessLevel.PRIVATE)
-    private Pickup(String requestId, PickupStatus status, String passengerName,
-                   Locaion pickupLocation, String destination, Instant waitingEndsAt) {
+    private Pickup(String requestId, PickupStatus status, String vehicleNumber, String passengerName,
+                   Location pickupLocation, String destination, Instant waitingEndsAt) {
         this.requestId = requestId;
         this.status = status;
+        this.vehicleNumber = vehicleNumber;
         this.passengerName = passengerName;
         this.pickupLocation = pickupLocation;
         this.destination = destination;
@@ -82,11 +88,12 @@ public class Pickup extends BaseEntity {
     }
 
     public static Pickup create(
-            String requestId, String passengerName, Locaion pickupLocation,
+            String requestId, String vehicleNumber, String passengerName, Location pickupLocation,
             String destination, Vehicle vehicle) {
         Pickup build = Pickup.builder()
                 .requestId(requestId)
                 .status(PickupStatus.MOVING)
+                .vehicleNumber(normalizeBlankToNull(vehicleNumber))
                 .passengerName(passengerName)
                 .pickupLocation(pickupLocation)
                 .destination(destination)
@@ -94,8 +101,11 @@ public class Pickup extends BaseEntity {
                 .build();
 
         build.connectWithVehicle(vehicle);
-
         return build;
+    }
+
+    private static String normalizeBlankToNull(String vehicleNumber) {
+        return vehicleNumber == null || vehicleNumber.isBlank() ? null : vehicleNumber;
     }
 
     //=== Util Method ==
@@ -124,6 +134,10 @@ public class Pickup extends BaseEntity {
             case WATING -> calculateWaitTimeLeft(now);
             case MOVING -> null;
         };
+    }
+
+    public boolean isCompleted() {
+        return this.completion != null;
     }
 
     private Long calculateWaitTimeLeft(Instant now) {

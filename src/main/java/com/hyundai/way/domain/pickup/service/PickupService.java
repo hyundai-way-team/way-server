@@ -11,17 +11,18 @@ import com.hyundai.way.domain.pickup.dto.response.PickupCreateResult;
 import com.hyundai.way.domain.pickup.exception.PickupErrorCode;
 import com.hyundai.way.domain.pickup.exception.PickupException;
 import com.hyundai.way.domain.pickup.repository.PickupRepository;
-import com.hyundai.way.global.security.ParticipationCode;
 import com.hyundai.way.domain.vehicle.domain.Vehicle;
 import com.hyundai.way.domain.vehicle.exception.VehicleErrorCode;
 import com.hyundai.way.domain.vehicle.exception.VehicleException;
 import com.hyundai.way.domain.vehicle.repository.VehicleRepository;
+import com.hyundai.way.global.security.ParticipationCode;
 import com.hyundai.way.global.security.PassengerAccessTokenProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.util.StringUtils;
 
 import java.net.URI;
 import java.security.SecureRandom;
@@ -43,7 +44,9 @@ public class PickupService {
     private final PassengerAccessTokenProvider passengerAccessTokenProvider;
 
     private final ConcurrentMap<Long, InvitationLink> invitationLinks = new ConcurrentHashMap<>();
-    private final ConcurrentMap<Long, VehicleAndPassengerDetail> vehicleAndPassengerDetailsByPickupId = new ConcurrentHashMap<>();
+    private final ConcurrentMap<Long, String> passengerPhoneNumbersByPickupId = new ConcurrentHashMap<>();
+
+    //=== Constructor ===
 
     public PickupService(PickupRepository pickupRepository, VehicleRepository vehicleRepository,
                          @Value("${way.pickup.invitation-web-base-url}") String invitationWebBaseUrl,
@@ -54,6 +57,8 @@ public class PickupService {
         this.passengerAccessTokenProvider = passengerAccessTokenProvider;
     }
 
+    //== Service Transactional ===
+
     @Transactional
     public PickupCreateResult createPickup(PickupCreateCommand command, String vin) {
         Vehicle vehicle = findRegisteredVehicleForUpdate(vin);
@@ -62,7 +67,6 @@ public class PickupService {
                 .orElseGet(() -> createPickupWithInvitation(command, vehicle));
     }
 
-    
     public GetPickupResult getPickupForVehicle(GetPickupCommand command, String vin) {
         Pickup pickup = findPickup(command.pickupId());
         validateVehicleOwnership(vin, pickup);
@@ -73,27 +77,22 @@ public class PickupService {
     public GetPickupResult getPickupForPassenger(GetPickupCommand command, String accessToken) {
         Pickup pickup = findPickup(command.pickupId());
         validatePassengerAccessToken(accessToken, pickup.getId());
-
-        if (pickup.getCompletion() != null) {
-            throw new PickupException(PickupErrorCode.PASSENGER_PICKUP_ACCESS_ENDED);
-        }
+        validatePickupNotCompleted(pickup);
 
         return toGetPickupResult(pickup);
     }
 
+    //=== Private Method ===
+
     private GetPickupResult toGetPickupResult(Pickup pickup) {
         Long remainingWaitMs = pickup.resolveRemainingWaitMs(Instant.now());
-        VehicleAndPassengerDetail detail = vehicleAndPassengerDetailsByPickupId.get(pickup.getId());
-        String phoneNumber = detail == null ? null : detail.passengerPhoneNumber();
-        String vehicleNumber = detail == null ? null : detail.vehicleNumber();
-
         return new GetPickupResult(
                 pickup.getStatus(),
                 remainingWaitMs,
-                vehicleNumber,
+                pickup.getVehicleNumber(),
                 pickup.getPickupLocation(),
                 pickup.getPassengerName(),
-                phoneNumber,
+                passengerPhoneNumbersByPickupId.get(pickup.getId()),
                 pickup.getDestination());
     }
 
@@ -110,12 +109,13 @@ public class PickupService {
         Instant expiresAt = now.plus(INVITATION_VALIDITY);
 
         Pickup pickup = Pickup.create(
-                command.requestId(), command.passengerName(), command.pickupLocation(), command.destination(), vehicle);
+                command.requestId(), command.vehicleNumber(), command.passengerName(), command.pickupLocation(),
+                command.destination(), vehicle);
         Invitation.create(pickup, ParticipationCode.lookupKey(participationCode), expiresAt);
 
         Long pickupId = pickupRepository.save(pickup).getId();
         invitationLinks.values().removeIf(link -> isExpired(link, now));
-        rememberInvitationLink(pickupId, new InvitationLink(invitationUrl, expiresAt));
+        rememberPickupDetails(pickupId, new InvitationLink(invitationUrl, expiresAt), command.passengerPhoneNumber());
         return PickupCreateResult.from(pickupId, invitationUrl);
     }
 
@@ -144,17 +144,21 @@ public class PickupService {
         return baseUrl.resolve("/p/join#code=" + participationCode).toString();
     }
 
-    private void rememberInvitationLink(Long pickupId, InvitationLink link) {
+    private void rememberPickupDetails(Long pickupId, InvitationLink link, String passengerPhoneNumber) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void beforeCommit(boolean readOnly) {
                 invitationLinks.put(pickupId, link);
+                if (StringUtils.hasText(passengerPhoneNumber)) {
+                    passengerPhoneNumbersByPickupId.put(pickupId, passengerPhoneNumber);
+                }
             }
 
             @Override
             public void afterCompletion(int status) {
                 if (status != STATUS_COMMITTED) {
                     invitationLinks.remove(pickupId, link);
+                    passengerPhoneNumbersByPickupId.remove(pickupId);
                 }
             }
         });
@@ -171,6 +175,12 @@ public class PickupService {
         }
     }
 
+    private void validatePickupNotCompleted(Pickup pickup) {
+        if (pickup.isCompleted()) {
+            throw new PickupException(PickupErrorCode.PASSENGER_PICKUP_ACCESS_ENDED);
+        }
+    }
+
     private void validateVehicleOwnership(String vin, Pickup pickup) {
         Vehicle vehicle = vehicleRepository.findById(vin)
                 .orElseThrow(() -> new VehicleException(VehicleErrorCode.VEHICLE_NOT_REGISTERED));
@@ -181,5 +191,4 @@ public class PickupService {
     }
 
     private record InvitationLink(String url, Instant expiresAt) {}
-    private record VehicleAndPassengerDetail(String vehicleNumber, String passengerPhoneNumber) {}
 }

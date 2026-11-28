@@ -1,6 +1,6 @@
 package com.hyundai.way.domain.pickup.controller;
 
-import com.hyundai.way.domain.pickup.domain.Locaion;
+import com.hyundai.way.domain.pickup.domain.Location;
 import com.hyundai.way.domain.pickup.domain.PickupStatus;
 import com.hyundai.way.domain.pickup.dto.request.GetPickupCommand;
 import com.hyundai.way.domain.pickup.dto.request.PickupCreateCommand;
@@ -41,7 +41,7 @@ class PickupControllerTests {
     @Test
     void returnsCreatedLocationAndStringPickupId() throws Exception {
         var command = new PickupCreateCommand("request-1", "12가 3456",
-                "테스트 동승자", null, Locaion.create("테스트 장소", 90.0, -180.0), null);
+                "테스트 동승자", null, Location.create("테스트 장소", 90.0, -180.0), null);
         String invitationUrl = "https://example.test/p/join#code=sample";
         when(pickupService.createPickup(command, REGISTERED_VIN))
                 .thenReturn(new PickupCreateResult(101L, invitationUrl));
@@ -68,7 +68,7 @@ class PickupControllerTests {
     void returnsPickupResultWithLocationAndNullableFields() throws Exception {
         String accessToken = "test-access-token";
         var result = new GetPickupResult(PickupStatus.MOVING, null, null,
-                Locaion.create("테스트 장소", 37.5, 127.0), "테스트 동승자", null, null);
+                Location.create("테스트 장소", 37.5, 127.0), "테스트 동승자", null, null);
         when(pickupService.getPickup(new GetPickupCommand(101L), accessToken, REGISTERED_VIN))
                 .thenReturn(result);
 

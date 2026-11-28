@@ -38,7 +38,7 @@ public class InvitationService {
 
         Pickup pickup = getPickup(pickupId);
 
-        checkPickupNotCompleted(pickup);
+        validatePickupNotCompleted(pickup);
 
         if (invitation.isCodeConsumed()) {
             String accessToken = command.accessToken();
@@ -61,8 +61,8 @@ public class InvitationService {
         validCodeExpired(accessToken == null || accessToken.isBlank());
     }
 
-    private void checkPickupNotCompleted(Pickup pickup) {
-        validCodeExpired(pickup.getCompletion() != null);
+    private void validatePickupNotCompleted(Pickup pickup) {
+        validCodeExpired(pickup.isCompleted());
     }
 
     private void validCodeExpired(boolean invitation) {

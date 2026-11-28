@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 @EqualsAndHashCode
-public class Locaion {
+public class Location {
 
     @Column(name = "pickup_address", nullable = false)
     private String address;
@@ -24,7 +24,7 @@ public class Locaion {
     @Column(name = "pickup_longitude", nullable = false)
     private Double longitude;
 
-    public static Locaion create(String address, Double latitude, Double longitude) {
-        return new Locaion(address, latitude, longitude);
+    public static Location create(String address, Double latitude, Double longitude) {
+        return new Location(address, latitude, longitude);
     }
 }

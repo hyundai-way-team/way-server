@@ -1,6 +1,6 @@
 package com.hyundai.way.domain.pickup.dto.request;
 
-import com.hyundai.way.domain.pickup.domain.Locaion;
+import com.hyundai.way.domain.pickup.domain.Location;
 import com.hyundai.way.domain.pickup.dto.PickupLocationDto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -12,13 +12,17 @@ public record PickupCreateRequest(
         @Schema(description = "차량 앱이 출발 시도마다 한 번 생성하는 식별자입니다. 같은 시도를 재요청할 때 재사용합니다.",
                 example = "pickup-request-example-1")
         @NotBlank @Size(max = 255) String requestId,
-        @Schema(description = "동승자 웹 표시용 차량 번호입니다. 현재 생성 API는 이 값을 입력으로만 받습니다.",
+
+        @Schema(description = "동승자 웹 표시용 차량 번호입니다. 입력하면 픽업 조회 응답에 포함합니다.",
                 types = {"string", "null"}, example = "12가 3456")
-        String vehicleNumber,
+        @Size(max = 255) String vehicleNumber,
+
         @Schema(description = "초대할 동승자 한 명의 정보입니다.")
         @NotNull @Valid Passenger passenger,
+
         @Schema(description = "운전자가 마지막으로 확정한 픽업 지점입니다.")
         @NotNull @Valid PickupLocationDto pickupLocation,
+
         @Schema(description = "동승자가 탑승한 뒤의 최종 목적지 주소입니다. 입력하지 않으면 필드를 생략하거나 null을 보냅니다.",
                 types = {"string", "null"}, example = "서울특별시 마포구 예시로 24")
         @Size(max = 255) String destination
@@ -30,7 +34,7 @@ public record PickupCreateRequest(
                 vehicleNumber,
                 passenger.name(),
                 passenger.phoneNumber(),
-                Locaion.create(pickupLocation.address(), pickupLocation.latitude(), pickupLocation.longitude()),
+                Location.create(pickupLocation.address(), pickupLocation.latitude(), pickupLocation.longitude()),
                 destination
         );
     }
