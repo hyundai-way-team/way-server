@@ -30,6 +30,7 @@ import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
+@Transactional(readOnly = true)
 @Service
 public class PickupService {
 
@@ -61,22 +62,26 @@ public class PickupService {
                 .orElseGet(() -> createPickupWithInvitation(command, vehicle));
     }
 
-    @Transactional
-    public GetPickupResult getPickup(GetPickupCommand command, String accessToken, String vin) {
-        Pickup pickup = pickupRepository.findById(command.pickupId())
-                .orElseThrow(() -> new PickupException(PickupErrorCode.PICKUP_NOT_FOUND));
+    
+    public GetPickupResult getPickupForVehicle(GetPickupCommand command, String vin) {
+        Pickup pickup = findPickup(command.pickupId());
+        validateVehicleOwnership(vin, pickup);
 
-        Vehicle vehicle = vehicleRepository.findById(vin)
-                .orElseThrow(() -> new VehicleException(VehicleErrorCode.VEHICLE_NOT_REGISTERED));
+        return toGetPickupResult(pickup);
+    }
 
-        if (!vehicle.getVehicleKey().equals(pickup.getVehicle().getVehicleKey())) {
-            throw new VehicleException(VehicleErrorCode.VEHICLE_NOT_PICKUP_OWNER);
+    public GetPickupResult getPickupForPassenger(GetPickupCommand command, String accessToken) {
+        Pickup pickup = findPickup(command.pickupId());
+        validatePassengerAccessToken(accessToken, pickup.getId());
+
+        if (pickup.getCompletion() != null) {
+            throw new PickupException(PickupErrorCode.PASSENGER_PICKUP_ACCESS_ENDED);
         }
 
-        if (!passengerAccessTokenProvider.isValidFor(accessToken, pickup.getId())) {
-            throw new InviationException(InviationErrorCode.INVALID_ACCESS_TOKEN);
-        }
+        return toGetPickupResult(pickup);
+    }
 
+    private GetPickupResult toGetPickupResult(Pickup pickup) {
         Long remainingWaitMs = pickup.resolveRemainingWaitMs(Instant.now());
         VehicleAndPassengerDetail detail = vehicleAndPassengerDetailsByPickupId.get(pickup.getId());
         String phoneNumber = detail == null ? null : detail.passengerPhoneNumber();
@@ -153,6 +158,26 @@ public class PickupService {
                 }
             }
         });
+    }
+
+    private Pickup findPickup(Long pickupId) {
+        return pickupRepository.findById(pickupId)
+                .orElseThrow(() -> new PickupException(PickupErrorCode.PICKUP_NOT_FOUND));
+    }
+
+    private void validatePassengerAccessToken(String accessToken, Long pickupId) {
+        if (!passengerAccessTokenProvider.isValidFor(accessToken, pickupId)) {
+            throw new InviationException(InviationErrorCode.INVALID_ACCESS_TOKEN);
+        }
+    }
+
+    private void validateVehicleOwnership(String vin, Pickup pickup) {
+        Vehicle vehicle = vehicleRepository.findById(vin)
+                .orElseThrow(() -> new VehicleException(VehicleErrorCode.VEHICLE_NOT_REGISTERED));
+
+        if (!vehicle.getVehicleKey().equals(pickup.getVehicle().getVehicleKey())) {
+            throw new VehicleException(VehicleErrorCode.VEHICLE_NOT_PICKUP_OWNER);
+        }
     }
 
     private record InvitationLink(String url, Instant expiresAt) {}

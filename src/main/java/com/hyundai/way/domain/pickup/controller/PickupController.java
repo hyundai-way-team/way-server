@@ -8,13 +8,17 @@ import com.hyundai.way.domain.pickup.dto.response.GetPickupResponse;
 import com.hyundai.way.domain.pickup.dto.response.GetPickupResult;
 import com.hyundai.way.domain.pickup.dto.response.PickupCreateResponse;
 import com.hyundai.way.domain.pickup.dto.response.PickupCreateResult;
+import com.hyundai.way.domain.pickup.exception.PickupErrorCode;
+import com.hyundai.way.domain.pickup.exception.PickupException;
 import com.hyundai.way.domain.pickup.service.PickupService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -54,11 +58,23 @@ public class PickupController {
 
     @GetMapping("/{pickupId}")
     public GetPickupResponse getPickup(
-            @CookieValue(name = ACCESS_TOKEN_COOKIE) @NotNull String accessToken,
-            @RequestHeader(VIN) @NotBlank String vin,
+            @CookieValue(name = ACCESS_TOKEN_COOKIE, required = false) String accessToken,
+            @RequestHeader(value = VIN, required = false) String vin,
             @PathVariable("pickupId") Long pickupId) {
+
+        boolean hasVin = StringUtils.hasText(vin);
+        boolean hasAccessToken = StringUtils.hasText(accessToken);
+
+        boolean hasExactlyOneCredential = hasVin ^ hasAccessToken;
+
+        if (!hasExactlyOneCredential) {
+            throw new PickupException(PickupErrorCode.INVALID_PICKUP_CREDENTIALS);
+        }
+
         GetPickupCommand command = new GetPickupCommand(pickupId);
-        GetPickupResult result = pickupService.getPickup(command, accessToken, vin);
+        GetPickupResult result = hasVin
+                ? pickupService.getPickupForVehicle(command, vin)
+                : pickupService.getPickupForPassenger(command, accessToken);
 
         return GetPickupResponse.from(result);
     }
