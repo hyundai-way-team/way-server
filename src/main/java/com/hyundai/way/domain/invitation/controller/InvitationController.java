@@ -19,13 +19,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import static com.hyundai.way.global.security.AuthConstants.ACCESS_TOKEN_COOKIE;
+
 @Tag(name = "동승자 초대 API", description = "동승자가 참여 코드를 교환하는 API")
 @RestController
 @RequestMapping("/api/v1/pickups/invitations")
 @RequiredArgsConstructor
 public class InvitationController {
-
-    private static final String ACCESS_TOKEN_COOKIE = "access_token";
 
     private final InvitationService invitationService;
 

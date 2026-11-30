@@ -1,12 +1,5 @@
 package com.hyundai.way.domain.invitation.service;
 
-import com.hyundai.way.domain.invitation.domain.Invitation;
-import com.hyundai.way.domain.invitation.fixture.InvitationExchangeFixture;
-import com.hyundai.way.domain.invitation.repository.InvitationRepository;
-import com.hyundai.way.domain.pickup.domain.Locaion;
-import com.hyundai.way.domain.pickup.domain.Pickup;
-import com.hyundai.way.domain.vehicle.domain.Vehicle;
-import com.hyundai.way.global.secure.ParticipationCode;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.extern.slf4j.Slf4j;
@@ -22,20 +15,13 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionTemplate;
 
-import java.security.SecureRandom;
-import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
-import static com.hyundai.way.domain.invitation.fixture.InvitationExchangeFixture.*;
 import static com.hyundai.way.domain.invitation.fixture.InvitationExchangeFixture.ExchangeFixture;
 import static com.hyundai.way.domain.invitation.fixture.InvitationExchangeFixture.saveExchangeFixture;
 import static java.util.concurrent.Executors.newFixedThreadPool;

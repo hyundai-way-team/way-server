@@ -1,11 +1,10 @@
 package com.hyundai.way.domain.invitation.fixture;
 
 import com.hyundai.way.domain.invitation.domain.Invitation;
-import com.hyundai.way.domain.invitation.service.InvitationServiceConcurrencyTest;
-import com.hyundai.way.domain.pickup.domain.Locaion;
+import com.hyundai.way.domain.pickup.domain.Location;
 import com.hyundai.way.domain.pickup.domain.Pickup;
 import com.hyundai.way.domain.vehicle.domain.Vehicle;
-import com.hyundai.way.global.secure.ParticipationCode;
+import com.hyundai.way.global.security.ParticipationCode;
 import jakarta.persistence.EntityManager;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -34,8 +33,9 @@ public class InvitationExchangeFixture {
 
             Pickup pickup = Pickup.create(
                     fixtureId,
+                    null,
                     "테스트 동승자",
-                    Locaion.create("테스트 픽업 장소", 37.59, 127.02),
+                    Location.create("테스트 픽업 장소", 37.59, 127.02),
                     null,
                     vehicle
             );
