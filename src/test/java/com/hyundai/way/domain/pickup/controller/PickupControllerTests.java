@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PickupControllerTests {
 
     private static final String REGISTERED_VIN = "DEMO-VIN-001";
-    private static final long PICKUP_ID = 2_147_483_648L;
+    private static final Long PICKUP_ID = 2_147_483_648L;
 
     @Autowired
     private MockMvc mockMvc;
