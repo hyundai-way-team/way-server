@@ -18,6 +18,7 @@ import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.is;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -31,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PickupControllerTests {
 
     private static final String REGISTERED_VIN = "DEMO-VIN-001";
-    private static final Long PICKUP_ID = 10L;
+    private static final long PICKUP_ID = 2_147_483_648L;
 
     @Autowired
     private MockMvc mockMvc;
@@ -40,12 +41,12 @@ class PickupControllerTests {
     private PickupService pickupService;
 
     @Test
-    void returnsCreatedLocationAndStringPickupId() throws Exception {
+    void returnsCreatedLocationAndInt64PickupId() throws Exception {
         var command = new PickupCreateCommand("request-1", "12가 3456",
                 "테스트 동승자", null, Location.create("테스트 장소", 90.0, -180.0), null);
         String invitationUrl = "https://example.test/p/join#code=sample";
         when(pickupService.createPickup(command, REGISTERED_VIN))
-                .thenReturn(new PickupCreateResult(101L, invitationUrl));
+                .thenReturn(new PickupCreateResult(PICKUP_ID, invitationUrl));
 
         mockMvc.perform(post("/api/v1/pickups")
                         .header("VIN", REGISTERED_VIN)
@@ -59,9 +60,8 @@ class PickupControllerTests {
                                 }
                                 """))
                 .andExpect(status().isCreated())
-                .andExpect(header().string(HttpHeaders.LOCATION, "/api/v1/pickups/101"))
-                .andExpect(jsonPath("$.pickupId").isString())
-                .andExpect(jsonPath("$.pickupId").value("101"))
+                .andExpect(header().string(HttpHeaders.LOCATION, "/api/v1/pickups/" + PICKUP_ID))
+                .andExpect(jsonPath("$.pickupId", is(PICKUP_ID)))
                 .andExpect(jsonPath("$.invitationWebURL").value(invitationUrl));
     }
 
