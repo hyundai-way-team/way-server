@@ -76,7 +76,7 @@ public class PickupService {
 
     public GetPickupResult getPickupForPassenger(GetPickupCommand command, String accessToken) {
         Pickup pickup = findPickup(command.pickupId());
-        validatePassengerAccessToken(accessToken, pickup.getId());
+        validatePassengerAccessToken(pickup.getId(), accessToken);
         validatePickupNotCompleted(pickup);
 
         return toGetPickupResult(pickup);
@@ -169,8 +169,8 @@ public class PickupService {
                 .orElseThrow(() -> new PickupException(PickupErrorCode.PICKUP_NOT_FOUND));
     }
 
-    private void validatePassengerAccessToken(String accessToken, Long pickupId) {
-        if (!passengerAccessTokenProvider.isValidFor(accessToken, pickupId)) {
+    private void validatePassengerAccessToken(Long pickupId, String accessToken) {
+        if (!passengerAccessTokenProvider.isValidFor(pickupId, accessToken)) {
             throw new InviationException(InviationErrorCode.INVALID_ACCESS_TOKEN);
         }
     }

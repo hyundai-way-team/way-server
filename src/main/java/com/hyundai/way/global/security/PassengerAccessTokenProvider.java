@@ -66,7 +66,7 @@ public class PassengerAccessTokenProvider {
         }
     }
 
-    public boolean isValidFor(@Nullable String accessToken, Long pickupId) {
+    public boolean isValidFor(Long pickupId, @Nullable String accessToken) {
         if (accessToken == null || accessToken.isBlank()) {
             return false;
         }

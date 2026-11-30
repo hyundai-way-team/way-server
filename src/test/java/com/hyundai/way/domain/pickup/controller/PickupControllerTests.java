@@ -7,7 +7,7 @@ import com.hyundai.way.domain.pickup.dto.request.PickupCreateCommand;
 import com.hyundai.way.domain.pickup.dto.response.GetPickupResult;
 import com.hyundai.way.domain.pickup.dto.response.PickupCreateResult;
 import com.hyundai.way.domain.pickup.service.PickupService;
-import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PickupControllerTests {
 
     private static final String REGISTERED_VIN = "DEMO-VIN-001";
+    private static final Long PICKUP_ID = 10L;
 
     @Autowired
     private MockMvc mockMvc;
@@ -65,29 +66,36 @@ class PickupControllerTests {
     }
 
     @Test
-    void returnsPickupResultWithLocationAndNullableFields() throws Exception {
-        String accessToken = "test-access-token";
-        var result = new GetPickupResult(PickupStatus.MOVING, null, null,
-                Location.create("테스트 장소", 37.5, 127.0), "테스트 동승자", null, null);
-        when(pickupService.getPickup(new GetPickupCommand(101L), accessToken, REGISTERED_VIN))
-                .thenReturn(result);
+    @DisplayName("VIN으로 인증하여 픽업 조회 진행")
+    void getPickupForVinOnly() throws Exception {
+        //given
+        GetPickupCommand command = new GetPickupCommand(PICKUP_ID);
+        GetPickupResult result = new GetPickupResult(PickupStatus.MOVING, null, null,
+                Location.create("테스트 장소", 37.5, 127.0),
+                "테스트 동승자", null, null);
 
-        mockMvc.perform(get("/api/v1/pickups/{pickupId}", 101L)
-                        .header("VIN", REGISTERED_VIN)
-                        .cookie(new Cookie("access_token", accessToken)))
+        //when
+        when(pickupService.getPickupForVehicle(command, REGISTERED_VIN)).thenReturn(result);
+
+        //then
+        mockMvc.perform(get("/api/v1/pickups/{pickupId}", PICKUP_ID)
+                        .header("VIN", REGISTERED_VIN))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        {
-                          "result": {
-                            "status": "MOVING",
-                            "remainingWaitMs": null,
-                            "vehicleNumber": null,
-                            "location": {"address": "테스트 장소", "latitude": 37.5, "longitude": 127.0},
-                            "passenger": {"name": "테스트 동승자", "phoneNumber": null},
-                            "destination": null
-                          }
-                        }
-                        """, JsonCompareMode.STRICT));
+                    {
+                      "status": "MOVING",
+                      "remainingWaitMs": null,
+                      "vehicleNumber": null,
+                      "pickupLocation": {
+                        "address": "테스트 장소",
+                        "latitude": 37.5,
+                        "longitude": 127.0
+                      },
+                      "passenger": {"name": "테스트 동승자", "phoneNumber": null},
+                      "destination": null
+                    }
+                    """, JsonCompareMode.STRICT));
+
     }
 
     @Test

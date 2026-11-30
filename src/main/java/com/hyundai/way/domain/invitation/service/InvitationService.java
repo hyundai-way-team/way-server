@@ -43,7 +43,7 @@ public class InvitationService {
         if (invitation.isCodeConsumed()) {
             String accessToken = command.accessToken();
             requireReentryToken(accessToken);
-            if (!passengerAccessTokenProvider.isValidFor(accessToken, pickupId)) {
+            if (!passengerAccessTokenProvider.isValidFor(pickupId, accessToken)) {
                 throw new InviationException(InviationErrorCode.INVITATION_UNAVAILABLE);
             }
 
