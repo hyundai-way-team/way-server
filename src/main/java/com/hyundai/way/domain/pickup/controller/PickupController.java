@@ -1,6 +1,7 @@
 package com.hyundai.way.domain.pickup.controller;
 
 import com.hyundai.way.domain.pickup.controller.docs.CreatePickupDocs;
+import com.hyundai.way.domain.pickup.controller.docs.GetPickupDocs;
 import com.hyundai.way.domain.pickup.dto.request.GetPickupCommand;
 import com.hyundai.way.domain.pickup.dto.request.PickupCreateCommand;
 import com.hyundai.way.domain.pickup.dto.request.PickupCreateRequest;
@@ -54,6 +55,7 @@ public class PickupController {
                 .body(PickupCreateResponse.create(result.pickupId(), result.invitationWebURL()));
     }
 
+    @GetPickupDocs
     @GetMapping("/{pickupId}")
     public GetPickupResponse getPickup(
             @CookieValue(name = ACCESS_TOKEN_COOKIE, required = false) String accessToken,
