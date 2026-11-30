@@ -44,9 +44,9 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
                                 schema = @Schema(implementation = ExchangeInvitationResponse.class),
                                 examples = {
                                         @ExampleObject(name = "최초 교환", description = "Set-Cookie와 함께 반환합니다.",
-                                                value = "{\"pickupId\": \"123\"}"),
+                                                value = "{\"pickupId\": 123}"),
                                         @ExampleObject(name = "동승자 재진입", description = "기존 세션을 사용하며 Set-Cookie는 생략합니다.",
-                                                value = "{\"pickupId\": \"123\"}")
+                                                value = "{\"pickupId\": 123}")
                                 })),
                 @ApiResponse(
                         responseCode = "400",
