@@ -1,6 +1,7 @@
 # ADR-002 · PT에서 VIN만으로 테스트 차량을 식별한다
 
-- **상태** · 제안
+- **상태** · 대체됨
+- **대체 기록** · 모바일 앱 MVP의 픽업 소유권은 [ADR-004](ADR-004-픽업-소유권을-익명-운전자-계정으로-관리한다.md)를 따른다.
 - **날짜** · 2026-11-20
 - **대체 대상** · 공모전 자료 ADR-001 「PT용 MVP에서 VIN과 기기 ID로 테스트 차량 식별」 ([당시 결정 논의](codex://threads/01a1d8ae-9851-74f3-89f1-b6c92d04e547))
 - **태그** · identity, pickup, demo
@@ -13,7 +14,7 @@ WAY의 기존 PT 설계는 사전 등록한 `VIN`과 `X-Device-Id`가 모두 일
 
 가상 데이터를 사용하는 PT에서 차량 앱은 Pleos Vehicle SDK로 읽은 값을 `VIN` 헤더로 보낸다. 팀은 시연 대상 VIN을 시연 DB의 `vehicle` 테이블에 기본 키인 `vehicle_key`로 사전 등록한다. 서버는 헤더의 VIN으로 등록 차량을 조회한다. 픽업 생성 시에는 조회한 차량을 소유 차량으로 연결한다. 차량 권한이 필요한 REST 요청과 WebSocket 연결에 같은 식별 기준을 적용하고, 대상 픽업에 대한 차량 권한도 확인한다.
 
-에뮬레이터에서 읽은 VIN을 기존 차량 키로 바로 사용할 수 있다. 팀이 준비할 값은 시연용 VIN이며, 기기 ID의 발급·수집이나 차량 키로의 별도 매핑이 필요 없다. [Vehicle 엔티티](../../src/main/java/com/hyundai/way/domain/vehicle/domain/Vehicle.java)
+에뮬레이터에서 읽은 VIN을 기존 차량 키로 바로 사용할 수 있다. 팀이 준비할 값은 시연용 VIN이며, 기기 ID의 발급·수집이나 차량 키로의 별도 매핑이 필요 없다. [당시 Vehicle 엔티티](https://github.com/hyundai-way-team/way-server/blob/982383ee5515ead118b44df2d0a47b345a40d6de/src/main/java/com/hyundai/way/domain/vehicle/domain/Vehicle.java)
 
 등록 목록을 파일과 DB에 각각 두면 같은 VIN을 두 곳에서 관리하게 된다. `vehicle` 테이블을 등록 기준으로 쓰면 기본 키 조회 한 번으로 등록 여부를 확인하고 픽업과 연결할 차량을 얻을 수 있다.
 
