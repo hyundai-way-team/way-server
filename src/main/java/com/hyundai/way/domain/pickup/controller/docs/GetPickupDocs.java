@@ -16,7 +16,6 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 import static com.hyundai.way.global.security.AuthConstants.ACCESS_TOKEN_COOKIE;
-import static com.hyundai.way.global.security.AuthConstants.VIN;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
 @Target(ElementType.METHOD)
@@ -24,18 +23,14 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 @Operation(
         summary = "픽업 조회",
         description = """
-                차량 앱과 동승자 웹이 최초 진입, 새로고침 또는 재접속 시 현재 픽업 상태와 확정 위치를 조회합니다.
-                차량 앱은 `VIN` 헤더를, 동승자 웹은 `access_token` 쿠키를 사용합니다.
-                두 인증 정보 중 공백이 아닌 값 하나만 보내야 합니다.
+                동승자 웹이 최초 진입, 새로고침 또는 재접속 시 현재 픽업 상태와 확정 위치를 조회합니다.
+                참여 코드 교환에서 받은 `access_token` 쿠키가 필요합니다.
                 """,
         parameters = {
                 @Parameter(name = "pickupId", in = ParameterIn.PATH, required = true,
-                        description = "픽업 생성 또는 동승자 참여 코드 교환 응답에서 받은 픽업 식별자입니다.",
+                        description = "동승자 참여 코드 교환 응답에서 받은 픽업 식별자입니다.",
                         example = "123"),
-                @Parameter(name = VIN, in = ParameterIn.HEADER, required = false,
-                        description = "차량 앱이 Pleos Vehicle SDK에서 읽은 사전 등록 차량의 VIN입니다.",
-                        example = "DEMO-VIN-001"),
-                @Parameter(name = ACCESS_TOKEN_COOKIE, in = ParameterIn.COOKIE, required = false,
+                @Parameter(name = ACCESS_TOKEN_COOKIE, in = ParameterIn.COOKIE, required = true,
                         description = "동승자 웹에서 참여 코드 교환으로 발급받아 브라우저가 전송하는 세션 쿠키입니다.")
         },
         responses = {
@@ -61,8 +56,7 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
                                         """))),
                 @ApiResponse(responseCode = "400", description = """
                         - `INVALID_REQUEST` — `pickupId`를 64비트 정수로 읽을 수 없습니다.
-                        - `INVALID_PICKUP_CREDENTIALS` — `VIN`과 `access_token`이 모두 없거나 모두 전송되었습니다.
-                          누락된 값과 공백으로만 이루어진 값은 전송하지 않은 것으로 처리합니다.
+                        - `INVALID_PICKUP_CREDENTIALS` — `access_token` 쿠키가 없거나 공백입니다.
                         """,
                         content = @Content(mediaType = APPLICATION_JSON_VALUE,
                                 schema = @Schema(implementation = ErrorResponse.class),
@@ -70,8 +64,8 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
                                         @ExampleObject(name = "잘못된 픽업 ID", value = """
                                                 {"code": "INVALID_REQUEST", "message": "입력값을 확인해 주세요."}
                                                 """),
-                                        @ExampleObject(name = "인증 정보 조합 오류", value = """
-                                                {"code": "INVALID_PICKUP_CREDENTIALS", "message": "VIN과 access_token 중 하나만 보내 주세요."}
+                                        @ExampleObject(name = "동승자 쿠키 누락", value = """
+                                                {"code": "INVALID_PICKUP_CREDENTIALS", "message": "access_token 쿠키를 보내 주세요."}
                                                 """)
                                 })),
                 @ApiResponse(responseCode = "401", description = """
@@ -83,23 +77,13 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
                                         {"code": "INVALID_ACCESS_TOKEN", "message": "유효하지 않은 동승자 인증 토큰입니다."}
                                         """))),
                 @ApiResponse(responseCode = "403", description = """
-                        - `VEHICLE_NOT_REGISTERED` — 등록되지 않은 차량의 VIN입니다.
-                        - `VEHICLE_NOT_PICKUP_OWNER` — 등록된 차량이 요청한 픽업을 생성한 차량과 다릅니다.
-                        - `PASSENGER_PICKUP_ACCESS_ENDED` — 유효한 동승자 토큰으로 완료된 픽업의 조회를 요청했습니다.
+                        `PASSENGER_PICKUP_ACCESS_ENDED` — 유효한 동승자 토큰으로 완료된 픽업의 조회를 요청했습니다.
                         """,
                         content = @Content(mediaType = APPLICATION_JSON_VALUE,
                                 schema = @Schema(implementation = ErrorResponse.class),
-                                examples = {
-                                        @ExampleObject(name = "미등록 차량", value = """
-                                                {"code": "VEHICLE_NOT_REGISTERED", "message": "등록되지 않은 차량입니다."}
-                                                """),
-                                        @ExampleObject(name = "픽업 소유 차량 불일치", value = """
-                                                {"code": "VEHICLE_NOT_PICKUP_OWNER", "message": "해당 픽업에 접근할 권한이 없는 차량입니다."}
-                                                """),
-                                        @ExampleObject(name = "완료된 픽업에 대한 동승자 조회", value = """
-                                                {"code": "PASSENGER_PICKUP_ACCESS_ENDED", "message": "완료된 픽업은 동승자가 조회할 수 없습니다."}
-                                                """)
-                                })),
+                                examples = @ExampleObject(value = """
+                                        {"code": "PASSENGER_PICKUP_ACCESS_ENDED", "message": "완료된 픽업은 동승자가 조회할 수 없습니다."}
+                                        """))),
                 @ApiResponse(responseCode = "404", description = "`PICKUP_NOT_FOUND` — 요청한 ID의 픽업이 존재하지 않습니다.",
                         content = @Content(mediaType = APPLICATION_JSON_VALUE,
                                 schema = @Schema(implementation = ErrorResponse.class),
