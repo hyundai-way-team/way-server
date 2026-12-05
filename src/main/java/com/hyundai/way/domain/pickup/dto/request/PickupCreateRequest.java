@@ -9,7 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record PickupCreateRequest(
-        @Schema(description = "차량 앱이 출발 시도마다 한 번 생성하는 식별자입니다. 같은 시도를 재요청할 때 재사용합니다.",
+        @Schema(description = "운전자 앱이 출발 시도마다 생성하는 식별자입니다.",
                 example = "pickup-request-example-1")
         @NotBlank @Size(max = 255) String requestId,
 
