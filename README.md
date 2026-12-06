@@ -59,7 +59,7 @@ export SPRING_DATASOURCE_PASSWORD='<MYSQL_PASSWORD>'
 SPRING_PROFILES_ACTIVE=local ./gradlew bootRun
 ```
 
-`local` 프로필로 기동하면 테스트 차량 `DEMO-VIN-001`이 자동 등록됩니다. 픽업 API를 호출할 때 `VIN: DEMO-VIN-001` 헤더를 보냅니다.
+운전자 계정 연동 전까지 로컬에서 요청 본문으로 픽업을 생성할 수 있습니다. 생성 응답의 초대 링크에서 참여 코드를 교환하면 `access_token` 쿠키로 픽업을 조회할 수 있습니다.
 
 초대 링크에 사용할 동승자 웹 주소는 `WAY_PICKUP_INVITATION_WEB_BASE_URL`로 지정합니다. `local` 프로필의 기본값은 `http://localhost:3000`이며 시연 서버에서는 동승자 웹의 HTTPS 주소를 설정합니다.
 

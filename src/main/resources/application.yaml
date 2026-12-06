@@ -9,3 +9,7 @@ way:
   invitation:
     access-token-secret: ${WAY_PASSENGER_ACCESS_TOKEN_SECRET}
     access-token-ttl: ${WAY_PASSENGER_ACCESS_TOKEN_TTL:PT30M}
+
+  driver:
+    auth:
+      credential-ttl: ${WAY_DRIVER_CREDENTIAL_TTL:PT30M}

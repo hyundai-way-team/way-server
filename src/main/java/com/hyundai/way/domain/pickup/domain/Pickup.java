@@ -1,9 +1,7 @@
 package com.hyundai.way.domain.pickup.domain;
 
+import com.hyundai.way.domain.driver.domain.DriverAccount;
 import com.hyundai.way.domain.invitation.domain.Invitation;
-import com.hyundai.way.domain.pickup.exception.PickupErrorCode;
-import com.hyundai.way.domain.pickup.exception.PickupException;
-import com.hyundai.way.domain.vehicle.domain.Vehicle;
 import com.hyundai.way.global.entity.BaseEntity;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -16,7 +14,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -25,15 +22,7 @@ import lombok.NoArgsConstructor;
 import java.time.Instant;
 import java.util.Objects;
 
-@Table(
-        name = "pickup",
-        uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "uk_pickup_vehicle_key_request_id",
-                        columnNames = {"vehicle_key", "request_id"}
-                )
-        }
-)
+@Table(name = "pickup")
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -64,15 +53,15 @@ public class Pickup extends BaseEntity {
     @Column(name = "waiting_ends_at")
     private Instant waitingEndsAt;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "vehicle_key", nullable = false)
-    private Vehicle vehicle;
-
     @OneToOne(mappedBy = "pickup", cascade = CascadeType.PERSIST)
     private Invitation invitation;
 
     @OneToOne(mappedBy = "pickup", cascade = CascadeType.PERSIST)
     private Completion completion;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "driver_account_id")
+    private DriverAccount driverAccount;
 
     //=== Constructor ===
     @Builder(access = AccessLevel.PRIVATE)
@@ -89,8 +78,8 @@ public class Pickup extends BaseEntity {
 
     public static Pickup create(
             String requestId, String vehicleNumber, String passengerName, Location pickupLocation,
-            String destination, Vehicle vehicle) {
-        Pickup build = Pickup.builder()
+            String destination, DriverAccount driverAccount) {
+        Pickup pickup = Pickup.builder()
                 .requestId(requestId)
                 .status(PickupStatus.MOVING)
                 .vehicleNumber(normalizeBlankToNull(vehicleNumber))
@@ -99,9 +88,8 @@ public class Pickup extends BaseEntity {
                 .destination(destination)
                 .waitingEndsAt(null)
                 .build();
-
-        build.connectWithVehicle(vehicle);
-        return build;
+        pickup.connectWithDriverAccount(driverAccount);
+        return pickup;
     }
 
     private static String normalizeBlankToNull(String vehicleNumber) {
@@ -109,11 +97,6 @@ public class Pickup extends BaseEntity {
     }
 
     //=== Util Method ==
-
-    public void connectWithVehicle(Vehicle vehicle) {
-        vehicle.getPickups().add(this);
-        this.vehicle = vehicle;
-    }
 
     public void connectWithInvitation(Invitation invitation) {
         Objects.requireNonNull(invitation, "invitation is not null");
@@ -123,6 +106,12 @@ public class Pickup extends BaseEntity {
     public void connectWithCompletion(Completion completion) {
         Objects.requireNonNull(completion, "completion is not null");
         this.completion = completion;
+    }
+
+    public void connectWithDriverAccount(DriverAccount driverAccount) {
+        Objects.requireNonNull(driverAccount, "DriverAccount is not null");
+        this.driverAccount = driverAccount;
+        this.driverAccount.getPickups().add(this);
     }
 
     //=== Domain Polish ===
