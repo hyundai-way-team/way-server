@@ -1,5 +1,6 @@
 package com.hyundai.way.domain.pickup.domain;
 
+import com.hyundai.way.domain.driver.DriverAccount;
 import com.hyundai.way.domain.invitation.domain.Invitation;
 import com.hyundai.way.domain.pickup.exception.PickupErrorCode;
 import com.hyundai.way.domain.pickup.exception.PickupException;
@@ -8,8 +9,12 @@ import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
@@ -56,6 +61,10 @@ public class Pickup extends BaseEntity {
 
     @OneToOne(mappedBy = "pickup", cascade = CascadeType.PERSIST)
     private Completion completion;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "driver_account_id")
+    private DriverAccount driverAccount;
 
     //=== Constructor ===
     @Builder(access = AccessLevel.PRIVATE)

@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record PickupCreateRequest(
+        // TODO: 익명 운전자 계정 연동 후, 같은 출발 시도를 재요청할 때는 최초 요청의 requestId를 다시 보내도록 API 명세에 명시한다.
         @Schema(description = "운전자 앱이 출발 시도마다 생성하는 식별자입니다.",
                 example = "pickup-request-example-1")
         @NotBlank @Size(max = 255) String requestId,

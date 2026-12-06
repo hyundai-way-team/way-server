@@ -38,6 +38,7 @@ public class PickupService {
     private final String invitationWebBaseUrl;
     private final PassengerAccessTokenProvider passengerAccessTokenProvider;
 
+    private final ConcurrentMap<Long, InvitationLink> invitationLinks = new ConcurrentHashMap<>();
     private final ConcurrentMap<Long, String> passengerPhoneNumbersByPickupId = new ConcurrentHashMap<>();
 
     //=== Constructor ===
@@ -56,17 +57,19 @@ public class PickupService {
     public PickupCreateResult createPickup(PickupCreateCommand command) {
         String participationCode = ParticipationCode.generate(SECURE_RANDOM);
         String invitationUrl = createInvitationUrl(participationCode);
-        Instant expiresAt = Instant.now().plus(INVITATION_VALIDITY);
+        Instant now = Instant.now();
+        Instant expiresAt = now.plus(INVITATION_VALIDITY);
 
         Pickup pickup = Pickup.create(
-                command.requestId(), command.vehicleNumber(), command.passengerName(), command.pickupLocation(),
-                command.destination());
+                command.requestId(), command.vehicleNumber(), command.passengerName(),
+                command.pickupLocation(), command.destination());
         Invitation.create(pickup, ParticipationCode.lookupKey(participationCode), expiresAt);
 
         // TODO: 익명 운전자 계정 인증 연동 후 계정 ID와 requestId로 픽업 생성 재시도를 처리한다.
         //  같은 계정의 같은 요청이면 기존 pickupId와 유효한 초대 링크를 반환한다.
         Long pickupId = pickupRepository.save(pickup).getId();
-        rememberPassengerPhoneNumber(pickupId, command.passengerPhoneNumber());
+        invitationLinks.values().removeIf(link -> isExpired(link, now));
+        rememberPickupDetails(pickupId, new InvitationLink(invitationUrl, expiresAt), command.passengerPhoneNumber());
         return PickupCreateResult.from(pickupId, invitationUrl);
     }
 
@@ -137,4 +140,30 @@ public class PickupService {
             throw new PickupException(PickupErrorCode.PASSENGER_PICKUP_ACCESS_ENDED);
         }
     }
+
+    private boolean isExpired(InvitationLink link, Instant now) {
+        return !link.expiresAt().isAfter(now);
+    }
+
+    private void rememberPickupDetails(Long pickupId, InvitationLink link, String passengerPhoneNumber) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void beforeCommit(boolean readOnly) {
+                invitationLinks.put(pickupId, link);
+                if (StringUtils.hasText(passengerPhoneNumber)) {
+                    passengerPhoneNumbersByPickupId.put(pickupId, passengerPhoneNumber);
+                }
+            }
+
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    invitationLinks.remove(pickupId, link);
+                    passengerPhoneNumbersByPickupId.remove(pickupId);
+                }
+            }
+        });
+    }
+
+    private record InvitationLink(String url, Instant expiresAt) {}
 }
