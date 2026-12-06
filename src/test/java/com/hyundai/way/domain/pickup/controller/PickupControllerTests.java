@@ -46,7 +46,7 @@ class PickupControllerTests {
         var command = new PickupCreateCommand("request-1", "12가 3456",
                 "테스트 동승자", null, Location.create("테스트 장소", 90.0, -180.0), null);
         String invitationUrl = "https://example.test/p/join#code=sample";
-        when(pickupService.createPickup(command))
+        when(pickupService.createPickupWithInvitation(command))
                 .thenReturn(new PickupCreateResult(PICKUP_ID, invitationUrl));
 
         mockMvc.perform(post("/api/v1/pickups")

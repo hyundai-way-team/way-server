@@ -44,7 +44,7 @@ public class PickupController {
     public ResponseEntity<PickupCreateResponse> create(@Valid @RequestBody PickupCreateRequest request) {
         // TODO: 익명 계정을 통한 인증
         PickupCreateCommand command = request.toCommand();
-        PickupCreateResult result = pickupService.createPickup(command);
+        PickupCreateResult result = pickupService.createPickupWithInvitation(command);
 
         URI location = URI.create(PICKUPS_PATH + "/" + result.pickupId());
         return ResponseEntity.created(location)

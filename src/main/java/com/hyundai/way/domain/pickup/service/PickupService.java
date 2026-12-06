@@ -29,8 +29,8 @@ import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
-@Transactional(readOnly = true)
 @Service
+@Transactional(readOnly = true)
 public class PickupService {
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
@@ -62,32 +62,20 @@ public class PickupService {
 
     //== Service Transactional ===
 
+    //TODO: 픽업 생성 중복 요청 여부에 따라 기존 초대링크 반환할지 픽업 새로 생성할지 로직 필요.
+    // 운전자 계정 인증 기능 이후에 진행하면 됨.
     @Transactional
-    public PickupCreateResult createPickup(PickupCreateCommand command) {
-        String participationCode = ParticipationCode.generate(SECURE_RANDOM);
-        String invitationUrl = createInvitationUrl(participationCode);
-
+    public PickupCreateResult createPickupWithInvitation(PickupCreateCommand command) {
         Instant now = Instant.now();
-        String credentialExpiresAt = now.plus(Duration.parse(credentialTtl)).toString();
+        String participationCode = ParticipationCode.generate(SECURE_RANDOM);
 
-        // TODO: 해시된 토큰 발급하여 주입 필요
-        DriverAccount driverAccount = driverAccountRepository.save(
-                DriverAccount.create("token-hash", credentialExpiresAt)
-        );
+        DriverAccount driverAccount = issueDriverAccount(now);
+        Pickup pickup = registerPickupWithInvitation(command, driverAccount, participationCode, now);
 
-        Instant expiresAt = now.plus(INVITATION_VALIDITY);
+        String invitationUrl = createInvitationUrl(participationCode);
+        cacheInviationDetails(pickup.getId(), invitationUrl, command.passengerPhoneNumber(), now);
 
-        Pickup pickup = Pickup.create(
-                command.requestId(), command.vehicleNumber(), command.passengerName(),
-                command.pickupLocation(), command.destination(), driverAccount);
-        Invitation.create(pickup, ParticipationCode.lookupKey(participationCode), expiresAt);
-
-        // TODO: 익명 운전자 계정 인증 연동 후 계정 ID와 requestId로 픽업 생성 재시도를 처리한다.
-        //  같은 계정의 같은 요청이면 기존 pickupId와 유효한 초대 링크를 반환한다.
-        Long pickupId = pickupRepository.save(pickup).getId();
-        invitationLinks.values().removeIf(link -> isExpired(link, now));
-        rememberPickupDetails(pickupId, new InvitationLink(invitationUrl, expiresAt), command.passengerPhoneNumber());
-        return PickupCreateResult.from(pickupId, invitationUrl);
+        return PickupCreateResult.from(pickup.getId(), invitationUrl);
     }
 
     public GetPickupResult getPickupForPassenger(GetPickupCommand command, String accessToken) {
@@ -99,6 +87,41 @@ public class PickupService {
     }
 
     //=== Private Method ===
+
+    private DriverAccount issueDriverAccount(Instant now) {
+        String credentialExpiresAt = now.plus(Duration.parse(credentialTtl)).toString();
+
+        // TODO: 해시된 토큰 발급하여 주입 필요
+        return createDriverAccount(credentialExpiresAt);
+    }
+
+    private DriverAccount createDriverAccount(String credentialExpiresAt) {
+        DriverAccount driverAccount = DriverAccount.create("token-hash", credentialExpiresAt);
+        driverAccountRepository.save(driverAccount);
+        return driverAccount;
+    }
+
+    private Pickup registerPickupWithInvitation(
+            PickupCreateCommand command,
+            DriverAccount driverAccount,
+            String participationCode,
+            Instant now) {
+        Instant expiresAt = now.plus(INVITATION_VALIDITY);
+        Pickup pickup = Pickup.create(
+                command.requestId(), command.vehicleNumber(), command.passengerName(),
+                command.pickupLocation(), command.destination(), driverAccount);
+        Invitation.create(pickup, ParticipationCode.lookupKey(participationCode), expiresAt);
+
+        // TODO: 익명 운전자 계정 인증 연동 후 계정 ID와 requestId로 픽업 생성 재시도를 처리한다.
+        //  같은 계정의 같은 요청이면 기존 pickupId와 유효한 초대 링크를 반환한다.
+        return pickupRepository.save(pickup);
+    }
+
+    private void cacheInviationDetails(Long pickupId, String invitationUrl, String passenngerPhoneNumber, Instant now) {
+        Instant expiresAt = now.plus(INVITATION_VALIDITY);
+        invitationLinks.values().removeIf(link -> isExpired(link, now));
+        rememberPickupDetails(pickupId, new InvitationLink(invitationUrl, expiresAt), passenngerPhoneNumber);
+    }
 
     private GetPickupResult toGetPickupResult(Pickup pickup) {
         Long remainingWaitMs = pickup.resolveRemainingWaitMs(Instant.now());
