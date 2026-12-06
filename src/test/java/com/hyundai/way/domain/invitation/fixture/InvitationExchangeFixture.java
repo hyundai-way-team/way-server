@@ -1,5 +1,6 @@
 package com.hyundai.way.domain.invitation.fixture;
 
+import com.hyundai.way.domain.driver.domain.DriverAccount;
 import com.hyundai.way.domain.invitation.domain.Invitation;
 import com.hyundai.way.domain.pickup.domain.Location;
 import com.hyundai.way.domain.pickup.domain.Pickup;
@@ -27,18 +28,21 @@ public class InvitationExchangeFixture {
             String fixtureId = UUID.randomUUID().toString();
             String participationCode = ParticipationCode.generate(new SecureRandom());
 
+            DriverAccount driverAccount = DriverAccount.create("token-hash", "PT30M");
             Pickup pickup = Pickup.create(
                     fixtureId,
                     null,
                     "테스트 동승자",
                     Location.create("테스트 픽업 장소", 37.59, 127.02),
-                    null
+                    null,
+                    driverAccount
             );
 
             Invitation.create(
                     pickup, ParticipationCode.lookupKey(participationCode), Instant.now().plusSeconds(600));
 
             em.persist(pickup);
+            em.persist(driverAccount);
             em.flush();
             log.info("픽업·초대 flush 완료, 커밋 전 pickupId={}", pickup.getId());
 

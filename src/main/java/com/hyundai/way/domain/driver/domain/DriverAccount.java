@@ -1,4 +1,4 @@
-package com.hyundai.way.domain.driver;
+package com.hyundai.way.domain.driver.domain;
 
 import com.hyundai.way.domain.pickup.domain.Pickup;
 import com.hyundai.way.global.entity.BaseEntity;
@@ -6,7 +6,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
@@ -14,6 +13,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Entity
@@ -36,7 +36,7 @@ public class DriverAccount extends BaseEntity {
     private String expiresAt;
 
     @OneToMany(mappedBy = "driverAccount")
-    private List<Pickup> pickups;
+    private List<Pickup> pickups = new ArrayList<>();
 
     //=== Constructor ===
 
@@ -47,10 +47,10 @@ public class DriverAccount extends BaseEntity {
         this.expiresAt = expiresAt;
     }
 
-    public static DriverAccount create(String tokenHash, boolean isRevoked, String expiresAt) {
+    public static DriverAccount create(String tokenHash, String expiresAt) {
         return DriverAccount.builder()
                 .tokenHash(tokenHash)
-                .isRevoked(isRevoked)
+                .isRevoked(false)
                 .expiresAt(expiresAt)
                 .build();
     }

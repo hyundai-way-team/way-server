@@ -1,9 +1,7 @@
 package com.hyundai.way.domain.pickup.domain;
 
-import com.hyundai.way.domain.driver.DriverAccount;
+import com.hyundai.way.domain.driver.domain.DriverAccount;
 import com.hyundai.way.domain.invitation.domain.Invitation;
-import com.hyundai.way.domain.pickup.exception.PickupErrorCode;
-import com.hyundai.way.domain.pickup.exception.PickupException;
 import com.hyundai.way.global.entity.BaseEntity;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -13,7 +11,6 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
@@ -81,8 +78,8 @@ public class Pickup extends BaseEntity {
 
     public static Pickup create(
             String requestId, String vehicleNumber, String passengerName, Location pickupLocation,
-            String destination) {
-        return Pickup.builder()
+            String destination, DriverAccount driverAccount) {
+        Pickup pickup = Pickup.builder()
                 .requestId(requestId)
                 .status(PickupStatus.MOVING)
                 .vehicleNumber(normalizeBlankToNull(vehicleNumber))
@@ -91,6 +88,8 @@ public class Pickup extends BaseEntity {
                 .destination(destination)
                 .waitingEndsAt(null)
                 .build();
+        pickup.connectWithDriverAccount(driverAccount);
+        return pickup;
     }
 
     private static String normalizeBlankToNull(String vehicleNumber) {
@@ -107,6 +106,12 @@ public class Pickup extends BaseEntity {
     public void connectWithCompletion(Completion completion) {
         Objects.requireNonNull(completion, "completion is not null");
         this.completion = completion;
+    }
+
+    public void connectWithDriverAccount(DriverAccount driverAccount) {
+        Objects.requireNonNull(driverAccount, "DriverAccount is not null");
+        this.driverAccount = driverAccount;
+        this.driverAccount.getPickups().add(this);
     }
 
     //=== Domain Polish ===

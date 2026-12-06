@@ -1,5 +1,7 @@
 package com.hyundai.way.domain.pickup.service;
 
+import com.hyundai.way.domain.driver.domain.DriverAccount;
+import com.hyundai.way.domain.driver.repository.DriverAccountRepository;
 import com.hyundai.way.domain.invitation.domain.Invitation;
 import com.hyundai.way.domain.invitation.exception.InviationErrorCode;
 import com.hyundai.way.domain.invitation.exception.InviationException;
@@ -35,7 +37,10 @@ public class PickupService {
     private static final Duration INVITATION_VALIDITY = Duration.ofMinutes(30);
 
     private final PickupRepository pickupRepository;
+    private final DriverAccountRepository driverAccountRepository;
+
     private final String invitationWebBaseUrl;
+    private final String credentialTtl;
     private final PassengerAccessTokenProvider passengerAccessTokenProvider;
 
     private final ConcurrentMap<Long, InvitationLink> invitationLinks = new ConcurrentHashMap<>();
@@ -44,10 +49,14 @@ public class PickupService {
     //=== Constructor ===
 
     public PickupService(PickupRepository pickupRepository,
+                         DriverAccountRepository driverAccountRepository,
                          @Value("${way.pickup.invitation-web-base-url}") String invitationWebBaseUrl,
+                         @Value("${way.driver.auth.credential-ttl}") String credentialTtl,
                          PassengerAccessTokenProvider passengerAccessTokenProvider) {
         this.pickupRepository = pickupRepository;
+        this.driverAccountRepository = driverAccountRepository;
         this.invitationWebBaseUrl = invitationWebBaseUrl;
+        this.credentialTtl = credentialTtl;
         this.passengerAccessTokenProvider = passengerAccessTokenProvider;
     }
 
@@ -57,12 +66,20 @@ public class PickupService {
     public PickupCreateResult createPickup(PickupCreateCommand command) {
         String participationCode = ParticipationCode.generate(SECURE_RANDOM);
         String invitationUrl = createInvitationUrl(participationCode);
+
         Instant now = Instant.now();
+        String credentialExpiresAt = now.plus(Duration.parse(credentialTtl)).toString();
+
+        // TODO: 해시된 토큰 발급하여 주입 필요
+        DriverAccount driverAccount = driverAccountRepository.save(
+                DriverAccount.create("token-hash", credentialExpiresAt)
+        );
+
         Instant expiresAt = now.plus(INVITATION_VALIDITY);
 
         Pickup pickup = Pickup.create(
                 command.requestId(), command.vehicleNumber(), command.passengerName(),
-                command.pickupLocation(), command.destination());
+                command.pickupLocation(), command.destination(), driverAccount);
         Invitation.create(pickup, ParticipationCode.lookupKey(participationCode), expiresAt);
 
         // TODO: 익명 운전자 계정 인증 연동 후 계정 ID와 requestId로 픽업 생성 재시도를 처리한다.

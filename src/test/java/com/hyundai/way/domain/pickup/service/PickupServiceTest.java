@@ -1,5 +1,7 @@
 package com.hyundai.way.domain.pickup.service;
 
+import com.hyundai.way.domain.driver.domain.DriverAccount;
+import com.hyundai.way.domain.driver.repository.DriverAccountRepository;
 import com.hyundai.way.domain.invitation.exception.InviationErrorCode;
 import com.hyundai.way.domain.invitation.exception.InviationException;
 import com.hyundai.way.domain.pickup.domain.Location;
@@ -31,18 +33,31 @@ class PickupServiceTest {
     @Mock
     private PickupRepository pickupRepository;
 
+    @Mock
+    private DriverAccountRepository driverAccountRepository;
+
     @Test
     @DisplayName("다른 픽업 조회 거부")
     void rejectsTokenIssueForAnotherPickup() throws JOSEException {
         //given
         String testSecret = Base64.getEncoder().encodeToString(new byte[32]);
-        PassengerAccessTokenProvider tokenProvider = new PassengerAccessTokenProvider(testSecret, "PT30M");
-        PickupService pickupService = new PickupService(pickupRepository, "https://passenger.example.test", tokenProvider);
+        String ttl = "PT30M";
+        var tokenProvider = new PassengerAccessTokenProvider(testSecret, ttl);
+
+        PickupService pickupService = new PickupService(
+                pickupRepository,
+                driverAccountRepository,
+                "https://passenger.example.test",
+                ttl,
+                tokenProvider
+        );
+
+        DriverAccount driverAccount = DriverAccount.create("token-hash", ttl);
 
         Pickup pickup = Pickup.create(
                 "request-1", "12가 3456", "테스트 동승자",
                 Location.create("테스트 장소", 37.5, 127.0),
-                null);
+                null, driverAccount);
         ReflectionTestUtils.setField(pickup, "id", PICKUP_ID);
 
         //when & then
